@@ -111,4 +111,4 @@ tests/           pytest
 
 写真: Unsplash License(`CREDITS.md`)。
 
-ライセンス: MIT
+ライセンス: 閲覧のみ・無断利用禁止(`LICENSE` を参照)

@@ -3,7 +3,7 @@ name = "ai-minutes"
 version = "0.1.0"
 description = "会議の音声から文字起こし・議事録を自動作成する AI ツール"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 dependencies = [
   "fastapi>=0.110",
   "uvicorn>=0.29",
