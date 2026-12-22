@@ -62,3 +62,12 @@ def test_pipeline_error_is_reported(tmp_path):
     j = wait_done(c, jid)
     assert j["status"] == "error" and "壊れた音声" in j["error"]
     assert c.get(f"/api/jobs/{jid}/download/md").status_code == 409
+
+
+def test_audio_playback_and_static(client):
+    jid = client.post("/api/jobs", files={"file": ("a.wav", b"RIFFdata", "audio/wav")}).json()["id"]
+    wait_done(client, jid)
+    a = client.get(f"/api/jobs/{jid}/audio")
+    assert a.status_code == 200 and a.content == b"RIFFdata"
+    assert client.get("/api/jobs/zzz/audio").status_code == 404
+    assert client.get("/static/img/room.webp").status_code == 200

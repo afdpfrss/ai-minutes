@@ -3,87 +3,222 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="会議の音声から、文字起こし・要約・決定事項・ToDo を自動で作る AI 議事録ツール">
 <title>ai-minutes | 会議の音声から議事録を自動作成</title>
+<link rel="preload" as="image" href="/static/img/room-800.webp" media="(max-width:800px)">
+<link rel="preload" as="image" href="/static/img/room.webp" media="(min-width:801px)">
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--ink:#1f2433;--sub:#667085;--acc:#4f46e5;--line:#e4e7ee;--ok:#16a34a}
+:root{--bg:#fbfbfd;--ink:#1d1d1f;--sub:#6e6e73;--acc:#4f46e5;--acc2:#7c3aed;--line:#e5e5ea;--card:#fff;--ok:#16a34a;--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;line-height:1.7}
-header{background:linear-gradient(135deg,#312e81,#4f46e5);color:#fff;padding:28px 20px}
-header h1{margin:0;font-size:24px}header p{margin:6px 0 0;opacity:.85;font-size:14px}
-main{max-width:920px;margin:0 auto;padding:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
-#drop{border:2px dashed #b4bbd6;border-radius:12px;padding:32px;text-align:center;color:var(--sub);cursor:pointer}
-#drop.over{border-color:var(--acc);background:#eef0ff}
-button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}
-.bar{height:10px;background:#e8eaf3;border-radius:6px;overflow:hidden;margin:10px 0}
-.bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
-h2{font-size:16px;margin:0 0 8px;color:#312e81}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}th{background:#eef0ff}
-.ts{font-family:ui-monospace,monospace;color:var(--acc);margin-right:8px}
-.dl a{display:inline-block;margin-right:8px;padding:7px 14px;border:1px solid var(--acc);border-radius:8px;color:var(--acc);text-decoration:none;font-size:14px}
-.err{color:#b91c1c}.hidden{display:none}
-#tr{max-height:280px;overflow:auto;font-size:14px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
+.hidden{display:none!important}
+nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:24px;padding:0 24px;height:52px;background:rgba(20,20,30,.35);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);color:#fff;transition:background .3s}
+nav.solid{background:rgba(251,251,253,.8);color:var(--ink);border-bottom:1px solid var(--line)}
+nav b{font-size:17px;letter-spacing:-.02em}nav .sp{flex:1}
+nav a{color:inherit;text-decoration:none;font-size:13px;opacity:.85}nav a:hover{opacity:1}
+.hero{position:relative;min-height:88vh;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;overflow:hidden;background:#1b1b2b}
+.hero .bg{position:absolute;inset:-8% 0;background:url(/static/img/room-800.webp) center/cover;will-change:transform;transform:translate3d(0,var(--py,0),0) scale(1.05)}
+@media(min-width:801px){.hero .bg{background-image:url(/static/img/room.webp)}}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,16,48,.62),rgba(18,16,48,.45) 50%,rgba(251,251,253,1))}
+.hero .in{position:relative;z-index:2;padding:96px 24px 120px;max-width:900px;opacity:var(--ho,1);transform:translate3d(0,var(--hy,0),0)}
+.eyebrow{font-size:14px;letter-spacing:.2em;opacity:.85;margin:0 0 12px}
+.hero h1{font-size:clamp(40px,8vw,84px);line-height:1.08;margin:0;letter-spacing:-.03em;font-weight:800}
+.hero h1 span{background:linear-gradient(90deg,#c7d2fe,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(16px,2.2vw,22px);margin:20px auto 32px;max-width:640px;opacity:.92}
+.btn{display:inline-block;border:0;border-radius:980px;padding:13px 28px;font-size:16px;font-weight:600;color:#fff;background:var(--acc);cursor:pointer;text-decoration:none;transition:transform .25s var(--ease),box-shadow .25s,background .25s;font-family:inherit}
+.btn:hover{transform:scale(1.04);box-shadow:0 10px 30px rgba(79,70,229,.4)}
+.btn:disabled{opacity:.4;transform:none;box-shadow:none;cursor:default}
+.chip{display:inline-block;margin:0 4px;padding:3px 12px;border-radius:99px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);font-size:13px}
+main{max-width:1040px;margin:-90px auto 0;padding:0 20px 40px;position:relative;z-index:3}
+.card{background:var(--card);border-radius:22px;padding:26px 28px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 40px rgba(30,30,60,.08);margin-bottom:20px}
+h2{font-size:15px;margin:0 0 10px;color:var(--acc);letter-spacing:.04em}
+#drop{border:2px dashed #c4c8e8;border-radius:18px;padding:44px 20px;text-align:center;color:var(--sub);cursor:pointer;transition:all .3s var(--ease);background:linear-gradient(180deg,#fafaff,#f3f3ff)}
+#drop:hover,#drop.over{border-color:var(--acc);background:#eef0ff;transform:scale(1.01)}
+#drop svg{width:44px;height:44px;stroke:var(--acc);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:bob 2.6s ease-in-out infinite}
+#drop strong{display:block;font-size:19px;color:var(--ink);margin:8px 0 2px}
+@keyframes bob{50%{transform:translateY(-5px)}}
+#fname{margin:14px 0 0;color:var(--sub);display:flex;align-items:center;gap:10px;min-height:26px;flex-wrap:wrap}
+.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:8px 0 18px}
+.step{position:relative;padding:16px;border-radius:16px;background:#f5f5fa;border:1.5px solid transparent;transition:all .5s var(--ease);opacity:.6}
+.step .n{width:30px;height:30px;border-radius:50%;background:#dcdcec;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-bottom:8px;transition:all .4s}
+.step b{display:block;font-size:15px}.step small{color:var(--sub);font-size:12px}
+.step.active{opacity:1;background:#fff;border-color:var(--acc);box-shadow:0 8px 28px rgba(79,70,229,.18);transform:translateY(-3px)}
+.step.active .n{background:var(--acc);animation:pulse 1.4s infinite}
+.step.done{opacity:1;background:#f0fdf4}.step.done .n{background:var(--ok)}
+.step.done .n::before{content:"✓"}.step.done .n span{display:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,70,229,.5)}100%{box-shadow:0 0 0 12px rgba(79,70,229,0)}}
+.bar{height:8px;background:#e8e8f3;border-radius:6px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--acc),var(--acc2),var(--acc));background-size:200% 100%;animation:flow 1.6s linear infinite;transition:width .8s var(--ease)}
+@keyframes flow{to{background-position:-200% 0}}
+#stage{font-weight:600;margin-bottom:8px}.err{color:#b91c1c;margin-top:8px}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+.rv{opacity:0;transform:translate3d(0,28px,0);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.rv.in{opacity:1;transform:none}
+#summary{font-size:16px}
+.dec{list-style:none;padding:0;margin:0}.dec li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.dec li:last-child{border:0}
+.dec li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-top:11px}
+.todo{display:grid;gap:10px}.todo .t{padding:12px 14px;border-radius:14px;background:#f7f7fc;border:1px solid var(--line)}
+.todo .meta{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;font-size:12px}
+.pill{padding:2px 10px;border-radius:99px;background:#e9e9fb;color:#3730a3}.pill.due{background:#fef3c7;color:#92400e}
+.dl{display:flex;gap:8px;flex-wrap:wrap}
+.dl a{padding:8px 18px;border-radius:99px;border:1.5px solid var(--acc);color:var(--acc);text-decoration:none;font-size:14px;transition:all .25s}.dl a:hover{background:var(--acc);color:#fff}
+#tr{max-height:360px;overflow:auto;position:relative;margin:0 -8px}
+.seg{display:flex;gap:12px;width:100%;text-align:left;border:0;background:transparent;font:inherit;font-size:15px;padding:8px 12px;border-radius:12px;cursor:pointer;color:var(--ink);transition:background .25s,transform .25s var(--ease)}
+.seg:hover{background:#f1f1fb}
+.seg .ts{flex:none;font-family:ui-monospace,monospace;color:var(--acc);font-size:13px;padding-top:2px}
+.seg.active{background:linear-gradient(90deg,#e0e7ff,#f3e8ff);transform:translateX(4px);font-weight:600}
+.seg.played{color:var(--sub)}
+.player{position:sticky;bottom:14px;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;border-radius:99px;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);box-shadow:0 10px 40px rgba(30,30,60,.2);margin-bottom:20px}
+.player audio{flex:1;height:36px;min-width:0}.player span{font-size:13px;color:var(--sub);white-space:nowrap}
+.story{background:#fff;padding:90px 20px}
+.story .wrap{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-bottom:90px}
+.story .wrap:last-child{margin-bottom:0}.story .wrap.flip .ph{order:2}
+.story h3{font-size:clamp(28px,4vw,44px);line-height:1.2;margin:0 0 14px;letter-spacing:-.02em}
+.story p{color:var(--sub);font-size:17px;margin:0}
+.ph{border-radius:26px;overflow:hidden;aspect-ratio:4/3;box-shadow:0 20px 60px rgba(30,30,60,.2)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.12);transition:transform 1.6s var(--ease)}
+.ph.in img{transform:scale(1)}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.tags span{padding:5px 14px;border-radius:99px;background:#f0f0fb;color:#3730a3;font-size:13px}
+footer{padding:36px 20px;text-align:center;color:var(--sub);font-size:13px;background:var(--bg)}
+@media(max-width:800px){.grid,.story .wrap{grid-template-columns:1fr}.story .wrap.flip .ph{order:0}.steps{grid-template-columns:1fr}.story .wrap{gap:24px;margin-bottom:56px}nav a.l{display:none}.card{padding:20px 18px}main{margin-top:-60px}.player span{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.rv{opacity:1;transform:none}.hero .bg{transform:scale(1.05)}.ph img{transform:none}}
 </style>
 </head>
 <body>
-<header><h1>ai-minutes</h1><p>会議の音声から、文字起こし・要約・決定事項・ToDo を自動で作ります(Markdown / Word / PDF で出力)</p></header>
-<main>
-  <div class="card">
-    <div id="drop">音声ファイルをここにドラッグ、またはクリックして選択(wav / mp3 / m4a など)</div>
-    <input id="file" type="file" accept="audio/*,video/*" class="hidden">
-    <p id="fname" style="margin:10px 0 0;color:var(--sub)"></p>
-    <button id="go" disabled>議事録を作る</button>
+<nav id="nav"><b>ai-minutes</b><span class="sp"></span><a class="l" href="#how">しくみ</a><a class="l" href="#app">試す</a></nav>
+
+<header class="hero">
+  <div class="bg" id="bg" role="img" aria-label="会議室(写真)"></div>
+  <div class="in" id="heroin">
+    <p class="eyebrow">AI 議事録ツール</p>
+    <h1>会議の音声を、<br><span>議事録に。</span></h1>
+    <p class="lead">録音を入れるだけ。文字起こし、要約、決定事項、担当と期限つきの ToDo まで、AI が自動で作ります。</p>
+    <a class="btn" href="#app">音声を選ぶ</a>
+    <p style="margin-top:22px"><span class="chip">文字起こし</span><span class="chip">要約</span><span class="chip">ToDo 抽出</span></p>
   </div>
+</header>
+
+<main id="app">
+  <div class="card">
+    <div id="drop" tabindex="0" role="button" aria-label="音声ファイルを選ぶ">
+      <svg viewBox="0 0 48 48"><path d="M24 33V9M14 19l10-10 10 10"/><path d="M8 31v6a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-6"/></svg>
+      <strong>音声ファイルをここにドロップ</strong>
+      またはクリックして選択(wav / mp3 / m4a / 動画)
+    </div>
+    <input id="file" type="file" accept="audio/*,video/*" class="hidden">
+    <div id="fname"></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="go" disabled>議事録を作る</button></div>
+  </div>
+
   <div id="prog" class="card hidden">
-    <h2>進み具合</h2><div id="stage">待機中</div><div class="bar"><i id="barfill"></i></div>
+    <h2>処理の進み具合</h2>
+    <div class="steps">
+      <div class="step" id="s1"><div class="n"><span>1</span></div><b>文字起こし</b><small>音声をタイムスタンプつきの文章に</small></div>
+      <div class="step" id="s2"><div class="n"><span>2</span></div><b>要約・決定事項</b><small>長い会議は分割して要約</small></div>
+      <div class="step" id="s3"><div class="n"><span>3</span></div><b>ToDo の抽出</b><small>担当・期限つきで整理</small></div>
+    </div>
+    <div id="stage">待機中</div><div class="bar"><i id="barfill"></i></div>
     <div id="err" class="err"></div>
   </div>
+
   <div id="result" class="hidden">
-    <div class="card"><h2 id="title"></h2><div class="dl" id="dl"></div></div>
-    <div class="card"><h2>要約</h2><div id="summary"></div></div>
-    <div class="card"><h2>決定事項</h2><ul id="decisions"></ul></div>
-    <div class="card"><h2>ToDo</h2><table><thead><tr><th>やること</th><th>担当</th><th>期限</th></tr></thead><tbody id="todos"></tbody></table></div>
-    <div class="card"><h2>文字起こし(タイムスタンプつき)</h2><div id="tr"></div></div>
+    <div class="card rv"><div class="row" style="justify-content:space-between"><div><h2>議事録</h2><div id="title" style="font-size:26px;font-weight:800;letter-spacing:-.02em"></div></div><div class="dl" id="dl"></div></div></div>
+    <div class="grid">
+      <div>
+        <div class="card rv"><h2>要約</h2><div id="summary"></div></div>
+        <div class="card rv"><h2>決定事項</h2><ul class="dec" id="decisions"></ul></div>
+      </div>
+      <div class="card rv"><h2>ToDo</h2><div class="todo" id="todos"></div></div>
+    </div>
+    <div class="card rv"><h2>文字起こし(行を押すと、その位置から再生)</h2><div id="tr"></div></div>
+    <div class="player"><span>再生</span><audio id="aud" controls preload="metadata"></audio></div>
   </div>
 </main>
+
+<section class="story" id="how">
+  <div class="wrap">
+    <div class="ph rv"><img src="/static/img/office-800.webp" srcset="/static/img/office-800.webp 800w,/static/img/office.webp 1600w" sizes="(max-width:800px) 100vw,520px" width="800" height="533" loading="lazy" alt="会議室(写真)"></div>
+    <div class="rv"><h3>会議が終わったら、<br>もう議事録はできている。</h3><p>録音を渡すだけで、誰が・いつまでに・何をするかが一覧になります。聞き取れた言葉は、文字起こしの行から元の音声をすぐ確認できます。</p></div>
+  </div>
+  <div class="wrap flip">
+    <div class="ph rv"><img src="/static/img/board-800.webp" srcset="/static/img/board-800.webp 800w,/static/img/board.webp 1600w" sizes="(max-width:800px) 100vw,520px" width="800" height="566" loading="lazy" alt="付箋が貼られたホワイトボード(写真)"></div>
+    <div class="rv"><h3>音声は、自分の環境の中で。</h3><p>文字起こしも要約も、手元の PC で動かせます(whisper.cpp と Ollama)。クラウドの AI に切り替えることも、環境変数ひとつでできます。</p>
+      <div class="tags"><span>whisper.cpp</span><span>Ollama</span><span>OpenAI / Claude / Gemini</span><span>FastAPI</span></div></div>
+  </div>
+</section>
+<footer>架空のサンプルで動作を確認しています。個人制作(Suno12)。設計・実装に Claude Code(AI)を活用。写真は Unsplash License(CREDITS.md)。</footer>
+
 <script>
 const $=id=>document.getElementById(id);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let file=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function pick(f){file=f;$("fname").textContent=f?f.name+"("+(f.size/1048576).toFixed(1)+" MB)":"";$("go").disabled=!f;}
-$("drop").onclick=()=>$("file").click();
+const nav=$("nav"),bg=$("bg"),hin=$("heroin");
+function onScroll(){const y=scrollY;nav.classList.toggle("solid",y>innerHeight*.6);
+  if(reduce)return;bg.style.setProperty("--py",(y*.25)+"px");
+  hin.style.setProperty("--hy",(y*-.12)+"px");hin.style.setProperty("--ho",Math.max(0,1-y/(innerHeight*.7)));}
+addEventListener("scroll",onScroll,{passive:true});onScroll();
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.15});
+const watch=()=>document.querySelectorAll(".rv:not(.in),.ph:not(.in)").forEach(el=>io.observe(el));watch();
+function pick(f){file=f;$("fname").innerHTML=f?"<b>"+esc(f.name)+"</b><span>("+(f.size/1048576).toFixed(1)+" MB)</span>":"";$("go").disabled=!f;}
+const drop=$("drop");
+drop.onclick=()=>$("file").click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}};
 $("file").onchange=e=>pick(e.target.files[0]);
-$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};
-$("drop").ondragleave=()=>$("drop").classList.remove("over");
-$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");pick(e.dataTransfer.files[0])};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");pick(e.dataTransfer.files[0])};
 $("go").onclick=async()=>{
   $("go").disabled=true;$("result").classList.add("hidden");$("err").textContent="";
-  $("prog").classList.remove("hidden");$("stage").textContent="アップロード中";$("barfill").style.width="5%";
+  setSteps(0);$("prog").classList.remove("hidden");$("stage").textContent="アップロード中";$("barfill").style.width="4%";
+  $("prog").scrollIntoView({behavior:reduce?"auto":"smooth",block:"center"});
   const fd=new FormData();fd.append("file",file);
   const r=await fetch("/api/jobs",{method:"POST",body:fd});
   if(!r.ok){$("err").textContent=(await r.json()).detail||"アップロードに失敗しました";$("go").disabled=false;return;}
   poll((await r.json()).id);
 };
+function setSteps(n){/* 0=待機 1=文字起こし中 2=要約・ToDo 抽出中 3=完了 */
+  const st=(el,s)=>{el.className="step"+(s?" "+s:"")};
+  st($("s1"),n===0?"":n===1?"active":"done");
+  st($("s2"),n<2?"":n===2?"active":"done");
+  st($("s3"),n<2?"":n===2?"active":"done");
+}
 async function poll(id){
   const j=await (await fetch("/api/jobs/"+id)).json();
   $("stage").textContent=j.stage;
-  const frac=j.stage.startsWith("文字起こし中")?0.1:j.stage==="文字起こし完了"?0.4:j.status==="done"?1:0.4+0.6*(j.done/Math.max(1,j.total));
+  const tr=j.stage.startsWith("文字起こし中"),
+        frac=tr?0.1:j.stage==="文字起こし完了"?0.4:j.status==="done"?1:0.4+0.6*(j.done/Math.max(1,j.total));
+  setSteps(j.status==="done"?3:(tr||j.stage==="待機中")?1:2);
   $("barfill").style.width=Math.round(frac*100)+"%";
   if(j.status==="error"){$("err").textContent="エラー: "+j.error;$("go").disabled=false;return;}
   if(j.status==="done"){show(id,j.minutes);$("go").disabled=false;return;}
   setTimeout(()=>poll(id),1000);
 }
+let segs=[],rows=[],cur=-1;
+const f=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 function show(id,m){
   $("result").classList.remove("hidden");
   $("title").textContent=m.title;$("summary").textContent=m.summary;
   $("decisions").innerHTML=m.decisions.map(d=>"<li>"+esc(d)+"</li>").join("")||"<li>(なし)</li>";
-  $("todos").innerHTML=m.todos.map(t=>`<tr><td>${esc(t.task)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td></tr>`).join("")||"<tr><td colspan=3>(なし)</td></tr>";
-  const f=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
-  $("tr").innerHTML=m.segments.map(s=>`<div><span class="ts">[${f(s.start)}]</span>${esc(s.text)}</div>`).join("");
-  $("dl").innerHTML=["md","docx","pdf"].map(x=>`<a href="/api/jobs/${id}/download/${x}">${{md:"Markdown",docx:"Word (docx)",pdf:"PDF"}[x]}</a>`).join("");
+  $("todos").innerHTML=m.todos.map(t=>`<div class="t"><div>${esc(t.task)}</div><div class="meta"><span class="pill">担当 ${esc(t.owner)}</span><span class="pill due">期限 ${esc(t.due)}</span></div></div>`).join("")||"<div class='t'>(なし)</div>";
+  segs=m.segments;
+  $("tr").innerHTML=segs.map((s,i)=>`<button class="seg" data-i="${i}"><span class="ts">${f(s.start)}</span><span>${esc(s.text)}</span></button>`).join("");
+  rows=[...$("tr").children];cur=-1;
+  rows.forEach((r,i)=>r.onclick=()=>{const a=$("aud");a.currentTime=segs[i].start;a.play().catch(()=>{})});
+  $("aud").src="/api/jobs/"+id+"/audio";
+  $("dl").innerHTML=["md","docx","pdf"].map(x=>`<a href="/api/jobs/${id}/download/${x}">${{md:"Markdown",docx:"Word",pdf:"PDF"}[x]}</a>`).join("");
+  watch();
+  setTimeout(()=>$("result").scrollIntoView({behavior:reduce?"auto":"smooth"}),150);
 }
+$("aud").addEventListener("timeupdate",()=>{
+  const t=$("aud").currentTime;let k=-1;
+  for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.15)k=i;else break}
+  if(k===cur)return;cur=k;
+  rows.forEach((r,i)=>{r.classList.toggle("active",i===k);r.classList.toggle("played",i<k)});
+  if(k>=0){const box=$("tr"),r=rows[k];box.scrollTo({top:r.offsetTop-box.clientHeight/2+r.clientHeight/2,behavior:reduce?"auto":"smooth"})}
+});
 </script>
 </body>
 </html>

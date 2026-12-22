@@ -2,11 +2,15 @@
 
 会議の音声から、**文字起こし・要約・決定事項・ToDo(担当・期限)**を自動で作る AI 議事録ツールです。結果は Markdown / Word(docx)/ PDF で出力できます。Web 画面と CLI の両方で使えます。
 
-![結果画面](docs/images/03-result.png)
+![トップ](docs/images/01-hero.png)
 
-| アップロード | 進み具合 | PDF 出力 |
+| 進み具合(文字起こし → 要約 → ToDo) | 結果(要約・決定事項・ToDo のカード) |
+|---|---|
+| ![](docs/images/03-progress.png) | ![](docs/images/04-result.png) |
+
+| 再生位置と連動する文字起こし(行を押すとその位置から再生) | スマホ | PDF 出力 |
 |---|---|---|
-| ![](docs/images/01-upload.png) | ![](docs/images/02-progress.png) | ![](docs/images/04-pdf-output.png) |
+| ![](docs/images/05-transcript-sync.png) | ![](docs/images/06-mobile.png) | ![](docs/images/04-pdf-output.png) |
 
 ## こんな業務・ご依頼に
 
@@ -30,7 +34,9 @@
 
 ## 機能一覧
 
-- 音声のアップロード(ドラッグ&ドロップ)→ 進み具合の表示 → 結果の表示 → Markdown / Word / PDF のダウンロード
+- 音声のアップロード(ドラッグ&ドロップ)→ 進み具合(文字起こし → 要約 → ToDo の3段階のアニメーション)→ 結果の表示 → Markdown / Word / PDF のダウンロード
+- 結果は要約・決定事項・ToDo のカードで表示。文字起こしは音声プレーヤーと連動(再生中の行が光り、行を押すとその位置から再生)
+- 画面: 写真を使ったトップ、スクロールに合わせたフェードイン・視差、スマホ対応、`prefers-reduced-motion` で動きを停止(Lighthouse はローカルで Performance 100 / Accessibility 98 / Best Practices 96 / SEO 100 を確認)
 - 文字起こし(タイムスタンプつき)、要約、決定事項、ToDo(担当・期限。分からないものは「未定」)
 - 用語集(人名・社名・専門用語)を渡して、聞き間違いを減らす(`--glossary` / `AIM_GLOSSARY`)
 - CLI: `python -m app.cli 音声ファイル --out out --format md,docx,pdf`
@@ -67,9 +73,9 @@ app/
   summarize.py   分割 → 部分要約 → 統合、JSON の検証と整形
   export.py      Markdown / docx / PDF / JSON
   pipeline.py    音声 → 議事録(Web と CLI が共有)
-  web.py         FastAPI(POST /api/jobs、GET /api/jobs/{id}、GET /api/jobs/{id}/download/{fmt})
+  web.py         FastAPI(POST /api/jobs、GET /api/jobs/{id}、GET /api/jobs/{id}/audio(画面の再生用)、GET /api/jobs/{id}/download/{fmt})
   cli.py         コマンドライン
-  static/        画面(依存ライブラリなしの HTML/JS)
+  static/        画面(依存ライブラリなしの HTML/JS)と写真(WebP、`CREDITS.md` に出典)
 scripts/         サンプル音声の作成、モデル取得、スクリーンショット
 samples/         架空の会議の音声と出力例
 tests/           pytest
@@ -83,7 +89,7 @@ tests/           pytest
 .venv/bin/python -m pytest
 ```
 
-分割(長い会議・1発言が長すぎる場合)、抽出結果の構造(型の崩れ・「不明」の正規化・重複の除去)、各出力形式(docx は読み戻して確認、PDF の妥当性)、各 LLM / 文字起こし API のリクエスト形式(モック)、Web API(アップロード → 完了 → ダウンロード、エラー)、CLI を確認しています。
+分割(長い会議・1発言が長すぎる場合)、抽出結果の構造(型の崩れ・「不明」の正規化・重複の除去)、各出力形式(docx は読み戻して確認、PDF の妥当性)、各 LLM / 文字起こし API のリクエスト形式(モック)、Web API(アップロード → 完了 → ダウンロード、音声の再生、エラー)、CLI を確認しています。
 
 実際の動作確認: サンプル音声(約1分10秒)を whisper.cpp(small)+ Ollama(qwen2.5:3b)で最後まで処理し、画面・出力ファイルを確認しました(ノート PC で約70秒、すべてローカル)。
 
@@ -102,5 +108,7 @@ tests/           pytest
 ## 制作について
 
 個人制作(Suno12)。設計・実装に Claude Code(AI)を活用しています。ご依頼はクラウドワークス / ランサーズ / ココナラの Suno12 まで。
+
+写真: Unsplash License(`CREDITS.md`)。
 
 ライセンス: MIT

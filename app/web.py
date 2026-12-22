@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
 from .export import FORMATS, export
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None, transcriber=None, llm=None) -> 
     data_dir.mkdir(parents=True, exist_ok=True)
     jobs: dict[str, dict] = {}
     app = FastAPI(title="ai-minutes")
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     def worker(job_id: str, path: str) -> None:
         job = jobs[job_id]
@@ -61,7 +63,7 @@ def create_app(settings: Settings | None = None, transcriber=None, llm=None) -> 
         path = data_dir / f"{job_id}{suffix}"
         path.write_bytes(body)
         jobs[job_id] = {"id": job_id, "status": "queued", "stage": "待機中", "done": 0, "total": 1,
-                        "filename": file.filename or path.name}
+                        "filename": file.filename or path.name, "audio": str(path)}
         threading.Thread(target=worker, args=(job_id, str(path)), daemon=True).start()
         return {"id": job_id}
 
@@ -78,6 +80,14 @@ def create_app(settings: Settings | None = None, transcriber=None, llm=None) -> 
         if job_id not in jobs:
             raise HTTPException(404, "ジョブが見つかりません")
         return view(jobs[job_id])
+
+    @app.get("/api/jobs/{job_id}/audio")
+    def audio(job_id: str):
+        """画面の再生プレーヤー用。アップロードされた音声をそのまま返す(Range 対応)。"""
+        job = jobs.get(job_id)
+        if not job:
+            raise HTTPException(404, "ジョブが見つかりません")
+        return FileResponse(job["audio"])
 
     @app.get("/api/jobs/{job_id}/download/{fmt}")
     def download(job_id: str, fmt: str):
